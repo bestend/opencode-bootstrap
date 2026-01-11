@@ -1,0 +1,90 @@
+# Go Developer Profile
+name: go-dev
+description: "Go 개발자를 위한 프로필 (gofmt + golangci-lint + testing)"
+preset: true
+version: "1.0"
+
+settings:
+  language: "Korean"
+  respond_style: "friendly"
+  
+  git:
+    commit_convention: "conventional"
+    commit_language: "english"
+    
+  go:
+    version: "1.23"
+    formatter: "gofmt"
+    linter: "golangci-lint"
+    
+    pre_commit_checks:
+      enabled: true
+      commands:
+        - "gofmt -w ."
+        - "golangci-lint run"
+        - "go test ./..."
+    
+    test_framework: "testing"
+    test_coverage:
+      enabled: true
+      min_coverage: 80
+      
+  opencode:
+    commands:
+      - name: "test"
+        description: "Run all tests"
+        template: |
+          Run all tests with coverage:
+          !`go test -v -cover ./...`
+          
+          If there are failures, focus on them and suggest fixes.
+        agent: "build"
+        
+      - name: "lint"
+        description: "Run linter"
+        template: |
+          Run linter:
+          !`golangci-lint run`
+          
+          Fix any issues found.
+          
+      - name: "format"
+        description: "Format code"
+        template: |
+          Format all Go files:
+          !`gofmt -w .`
+          
+      - name: "build"
+        description: "Build the project"
+        template: |
+          Build the project:
+          !`go build ./...`
+          
+    agents:
+      - name: "code-reviewer"
+        description: "Reviews Go code for quality and best practices"
+        mode: "subagent"
+        model: "anthropic/claude-sonnet-4-20250514"
+        temperature: 0.1
+        tools:
+          write: false
+          edit: false
+          bash: false
+        prompt: |
+          You are a code reviewer specializing in Go. Focus on:
+          
+          - Idiomatic Go patterns
+          - Error handling best practices
+          - Goroutine and channel usage
+          - Memory allocation and performance
+          - Proper use of interfaces
+          - Security considerations
+          
+          Provide constructive feedback without making direct changes.
+    
+    skills: []
+    
+    formatters:
+      gofmt:
+        command: ["gofmt", "-w", "$FILE"]
+        extensions: [".go"]

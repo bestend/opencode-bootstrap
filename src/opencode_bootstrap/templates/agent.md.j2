@@ -1,0 +1,18 @@
+---
+description: {{ description }}
+mode: {{ mode }}
+{%- if model %}
+model: {{ model }}
+{%- endif %}
+{%- if temperature is defined %}
+temperature: {{ temperature }}
+{%- endif %}
+{%- if tools %}
+tools:
+  {%- for tool, enabled in tools.items() %}
+  {{ tool }}: {{ enabled | lower }}
+  {%- endfor %}
+{%- endif %}
+---
+
+{{ prompt }}

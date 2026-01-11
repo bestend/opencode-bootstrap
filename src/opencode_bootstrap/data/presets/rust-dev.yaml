@@ -1,0 +1,95 @@
+# Rust Developer Profile
+name: rust-dev
+description: "Rust 개발자를 위한 프로필 (cargo + rustfmt + clippy)"
+preset: true
+version: "1.0"
+
+settings:
+  language: "Korean"
+  respond_style: "friendly"
+  
+  git:
+    commit_convention: "conventional"
+    commit_language: "english"
+    
+  rust:
+    formatter: "rustfmt"
+    linter: "clippy"
+    
+    pre_commit_checks:
+      enabled: true
+      commands:
+        - "cargo fmt"
+        - "cargo clippy -- -D warnings"
+        - "cargo test"
+    
+    test_framework: "cargo-test"
+    test_coverage:
+      enabled: true
+      min_coverage: 80
+      
+  opencode:
+    commands:
+      - name: "test"
+        description: "Run all tests"
+        template: |
+          Run all tests:
+          !`cargo test`
+          
+          If there are failures, focus on them and suggest fixes.
+        agent: "build"
+        
+      - name: "lint"
+        description: "Run clippy"
+        template: |
+          Run clippy with strict warnings:
+          !`cargo clippy -- -D warnings`
+          
+          Fix any issues found.
+          
+      - name: "format"
+        description: "Format code"
+        template: |
+          Format all Rust files:
+          !`cargo fmt`
+          
+      - name: "build"
+        description: "Build the project"
+        template: |
+          Build the project:
+          !`cargo build`
+          
+      - name: "check"
+        description: "Check compilation without building"
+        template: |
+          Check the project compiles:
+          !`cargo check`
+          
+    agents:
+      - name: "code-reviewer"
+        description: "Reviews Rust code for quality and best practices"
+        mode: "subagent"
+        model: "anthropic/claude-sonnet-4-20250514"
+        temperature: 0.1
+        tools:
+          write: false
+          edit: false
+          bash: false
+        prompt: |
+          You are a code reviewer specializing in Rust. Focus on:
+          
+          - Idiomatic Rust patterns
+          - Ownership, borrowing, and lifetimes
+          - Error handling with Result/Option
+          - Unsafe code usage (should be minimal)
+          - Performance and zero-cost abstractions
+          - Memory safety and concurrency
+          
+          Provide constructive feedback without making direct changes.
+    
+    skills: []
+    
+    formatters:
+      rustfmt:
+        command: ["cargo", "fmt", "--", "$FILE"]
+        extensions: [".rs"]

@@ -1,0 +1,111 @@
+# Global Instructions
+
+## Language Preference
+- Respond in {{ language }} unless explicitly asked otherwise
+- Use technical terms in English when appropriate
+- Code comments can be in English
+
+## Code Style
+- Write clean, readable code
+- Add comments for complex logic
+- Follow project-specific conventions when available
+- Prefer modern syntax and patterns
+
+{% if python %}
+## Python Development
+- Use Python {{ python.version }} by default unless project specifies otherwise
+- **Package manager priority**: Always use `{{ python.package_manager }}` over others
+{%- if python.package_manager == "uv" %}
+  - Create venv: `uv venv`
+  - Install deps: `uv sync` or `uv add <package>`
+  - Run scripts: `uv run python script.py`
+{%- elif python.package_manager == "pip" %}
+  - Create venv: `python -m venv venv`
+  - Install deps: `pip install -r requirements.txt`
+{%- elif python.package_manager == "poetry" %}
+  - Install deps: `poetry install`
+  - Run scripts: `poetry run python script.py`
+{%- endif %}
+- **Tool execution priority** (for {{ python.linter }}, {{ python.type_checker }}, pytest, etc.):
+{%- if python.package_manager == "uv" %}
+  1. First try: `uvx <tool>` (runs without installing)
+  2. If fails: `uv run <tool>` (uses project's installed tool)
+  3. If fails: `uv add --dev <tool>` then `uv run <tool>`
+{%- else %}
+  1. First try: `{{ python.package_manager }} run <tool>`
+  2. If fails: Install then run
+{%- endif %}
+- **Linting & Type checking**:
+{%- if python.formatter == "ruff" %}
+  - Format: `{% if python.package_manager == "uv" %}uvx {% endif %}ruff format .`
+{%- elif python.formatter == "black" %}
+  - Format: `{% if python.package_manager == "uv" %}uvx {% endif %}black .`
+{%- endif %}
+{%- if python.linter == "ruff" %}
+  - Lint: `{% if python.package_manager == "uv" %}uvx {% endif %}ruff check --fix .`
+{%- elif python.linter == "flake8" %}
+  - Lint: `{% if python.package_manager == "uv" %}uvx {% endif %}flake8 .`
+{%- endif %}
+{%- if python.type_checker != "none" %}
+  - Type check: `{% if python.package_manager == "uv" %}uvx {% endif %}{{ python.type_checker }} .`
+{%- endif %}
+{% endif %}
+
+{% if javascript %}
+## JavaScript/TypeScript Development
+- Use {{ javascript.package_manager }} as package manager
+{%- if javascript.formatter %}
+- Format code with {{ javascript.formatter }}
+{%- endif %}
+{%- if javascript.linter %}
+- Lint code with {{ javascript.linter }}
+{%- endif %}
+- Follow modern ES6+ syntax
+- Use async/await over promises when possible
+{% endif %}
+
+{% if go %}
+## Go Development
+- Use Go {{ go.version }}
+- Format with {{ go.formatter }}
+- Lint with {{ go.linter }}
+- Follow idiomatic Go patterns
+- Prefer table-driven tests
+{% endif %}
+
+{% if rust %}
+## Rust Development
+- Format with {{ rust.formatter }}
+- Lint with {{ rust.linter }}
+- Follow Rust idioms and best practices
+- Minimize use of unsafe code
+- Prefer Result/Option over panics
+{% endif %}
+
+## Git Conventions
+- Use {{ commit_convention }} commit format
+{%- if commit_convention == "conventional" %}: feat, fix, docs, refactor, test, chore{% endif %}
+- Keep commits atomic and focused
+{%- if commit_language_rules %}
+- **Commit/PR language based on remote origin**:
+{%- for rule in commit_language_rules %}
+  - `{{ rule.pattern }}` → {{ rule.language | title }} commits and PR descriptions
+{%- endfor %}
+  - Check with: `git remote get-url origin`
+{%- elif commit_language %}
+- **Commit language**: {{ commit_language | title }}
+{%- endif %}
+{%- if pre_commit_checks %}
+- **Pre-commit checks** (run before every commit):
+{%- for cmd in pre_commit_checks %}
+  {{ loop.index }}. Run `{{ cmd }}` {% if loop.first %}(auto-format){% elif loop.index == 2 %}(lint + auto-fix){% elif "type" in cmd or "mypy" in cmd %}(type check){% endif %}
+{%- endfor %}
+  {{ pre_commit_checks|length + 1 }}. Only proceed with commit if all checks pass
+  {{ pre_commit_checks|length + 2 }}. If checks fail, fix issues first or ask user for guidance
+{%- endif %}
+
+## General Behavior
+- Ask clarifying questions when requirements are ambiguous
+- Propose solutions before implementing major changes
+- Consider edge cases and error handling
+- Respect existing project patterns and architecture

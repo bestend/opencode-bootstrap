@@ -1,0 +1,14 @@
+---
+description: {{ description }}
+{%- if agent %}
+agent: {{ agent }}
+{%- endif %}
+{%- if model %}
+model: {{ model }}
+{%- endif %}
+{%- if subtask is defined %}
+subtask: {{ subtask | lower }}
+{%- endif %}
+---
+
+{{ template }}

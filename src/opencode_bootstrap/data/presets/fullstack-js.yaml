@@ -1,0 +1,90 @@
+# Full-stack JavaScript/TypeScript Developer Profile
+name: fullstack-js
+description: "Full-stack JavaScript/TypeScript 개발자를 위한 프로필 (pnpm + prettier + eslint + vitest)"
+preset: true
+version: "1.0"
+
+settings:
+  language: "Korean"
+  respond_style: "friendly"
+  
+  git:
+    commit_convention: "conventional"
+    commit_language: "english"
+    
+  javascript:
+    package_manager: "pnpm"
+    formatter: "prettier"
+    linter: "eslint"
+    
+    pre_commit_checks:
+      enabled: true
+      commands:
+        - "pnpm run lint"
+        - "pnpm run format"
+        - "pnpm run type-check"
+    
+    test_framework: "vitest"
+    test_coverage:
+      enabled: true
+      min_coverage: 80
+      
+  opencode:
+    commands:
+      - name: "test"
+        description: "Run tests with coverage"
+        template: |
+          Run the full test suite:
+          !`pnpm test`
+          
+          If there are failures, focus on them and suggest fixes.
+        agent: "build"
+        
+      - name: "lint"
+        description: "Run linter"
+        template: |
+          Run linting:
+          !`pnpm run lint`
+          
+          Fix any issues found.
+          
+      - name: "format"
+        description: "Format code"
+        template: |
+          Format all files:
+          !`pnpm run format`
+          
+      - name: "dev"
+        description: "Start development server"
+        template: |
+          Start the development server:
+          !`pnpm dev`
+          
+    agents:
+      - name: "code-reviewer"
+        description: "Reviews JavaScript/TypeScript code for quality and best practices"
+        mode: "subagent"
+        model: "anthropic/claude-sonnet-4-20250514"
+        temperature: 0.1
+        tools:
+          write: false
+          edit: false
+          bash: false
+        prompt: |
+          You are a code reviewer specializing in JavaScript/TypeScript. Focus on:
+          
+          - Code quality and best practices
+          - React/Vue/Framework-specific patterns
+          - Type safety and TypeScript usage
+          - Performance and bundle size
+          - Security vulnerabilities
+          - Accessibility concerns
+          
+          Provide constructive feedback without making direct changes.
+    
+    skills: []
+    
+    formatters:
+      prettier:
+        command: ["pnpm", "exec", "prettier", "--write", "$FILE"]
+        extensions: [".js", ".jsx", ".ts", ".tsx", ".json", ".css", ".scss", ".md"]

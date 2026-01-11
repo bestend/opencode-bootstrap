@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "theme": "opencode",
+  "autoupdate": true
+  {%- if formatters %},
+  "formatter": {
+    {%- for name, config in formatters.items() %}
+    "{{ name }}": {
+      "command": {{ config.command | tojson }},
+      "extensions": {{ config.extensions | tojson }}
+    }{% if not loop.last %},{% endif %}
+    {%- endfor %}
+  }
+  {%- endif %}
+  {%- if permissions %},
+  "permission": {
+    {%- for tool, perm in permissions.items() %}
+    "{{ tool }}": "{{ perm }}"{% if not loop.last %},{% endif %}
+    {%- endfor %}
+  }
+  {%- endif %}
+}

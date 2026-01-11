@@ -1,0 +1,98 @@
+# Python Developer Profile
+name: python-dev
+description: "Python 개발자를 위한 기본 프로필 (uv + ruff + mypy + pytest)"
+preset: true
+version: "1.0"
+
+settings:
+  # 기본 정보
+  language: "Korean"
+  respond_style: "friendly"
+  
+  # Git & Commit
+  git:
+    commit_convention: "conventional"  # conventional, semantic, free
+    commit_language: "auto"  # auto, korean, english
+    commit_language_rules:
+      - pattern: "oss.navercorp.com"
+        language: "korean"
+      - pattern: "github.com"
+        language: "english"
+    
+  # Python 설정
+  python:
+    version: "3.12"
+    package_manager: "uv"  # uv, pip, poetry, pipenv
+    formatter: "ruff"      # ruff, black, autopep8
+    linter: "ruff"         # ruff, flake8, pylint
+    type_checker: "mypy"   # mypy, pyright, none
+    
+    pre_commit_checks:
+      enabled: true
+      commands:
+        - "uvx ruff format ."
+        - "uvx ruff check --fix ."
+        - "uvx mypy ."
+    
+    test_framework: "pytest"  # pytest, unittest
+    test_coverage:
+      enabled: true
+      min_coverage: 80
+      
+  # OpenCode 확장
+  opencode:
+    # 생성할 Commands
+    commands:
+      - name: "test"
+        description: "Run tests with coverage"
+        template: |
+          Run the full test suite with coverage report:
+          !`uv run pytest --cov=. --cov-report=term-missing`
+          
+          If there are failures, focus on them and suggest fixes.
+        agent: "build"
+        
+      - name: "lint"
+        description: "Run linter and show issues"
+        template: |
+          Run linting:
+          !`uvx ruff check .`
+          
+          Fix any issues found.
+          
+      - name: "format"
+        description: "Format code using project formatter"
+        template: |
+          Format all Python files:
+          !`uvx ruff format .`
+          
+    # 생성할 Agents
+    agents:
+      - name: "code-reviewer"
+        description: "Reviews code for quality, best practices, and potential issues"
+        mode: "subagent"
+        model: "anthropic/claude-sonnet-4-20250514"
+        temperature: 0.1
+        tools:
+          write: false
+          edit: false
+          bash: false
+        prompt: |
+          You are a code reviewer specializing in Python. Focus on:
+          
+          - Code quality and best practices
+          - Potential bugs and edge cases
+          - Performance implications
+          - Security considerations
+          - Type hints and documentation
+          
+          Provide constructive feedback without making direct changes.
+    
+    # 생성할 Skills
+    skills: []
+    
+    # Formatters 설정
+    formatters:
+      ruff:
+        command: ["uvx", "ruff", "format", "$FILE"]
+        extensions: [".py"]
