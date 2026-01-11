@@ -200,14 +200,20 @@ def _run_custom_wizard(config: Config, profile_manager: ProfileManager) -> None:
     # Step 3: Development Tools
     print_step(3, total_steps, "Development Tools")
 
+    tool_config: dict[str, Any] = {}
+
     if primary_lang == "python":
         profile_data["settings"]["python"] = configure_python()
+        tool_config = profile_data["settings"]["python"]
     elif primary_lang == "javascript":
         profile_data["settings"]["javascript"] = configure_javascript()
+        tool_config = profile_data["settings"]["javascript"]
     elif primary_lang == "go":
         profile_data["settings"]["go"] = configure_go()
+        tool_config = profile_data["settings"]["go"]
     elif primary_lang == "rust":
         profile_data["settings"]["rust"] = configure_rust()
+        tool_config = profile_data["settings"]["rust"]
     elif primary_lang == "multi":
         # Multi-language: ask which to configure
         selected_langs = questionary.checkbox(
@@ -225,12 +231,20 @@ def _run_custom_wizard(config: Config, profile_manager: ProfileManager) -> None:
             for lang in selected_langs:
                 if lang == "python":
                     profile_data["settings"]["python"] = configure_python()
+                    if not tool_config:
+                        tool_config = profile_data["settings"]["python"]
                 elif lang == "javascript":
                     profile_data["settings"]["javascript"] = configure_javascript()
+                    if not tool_config:
+                        tool_config = profile_data["settings"]["javascript"]
                 elif lang == "go":
                     profile_data["settings"]["go"] = configure_go()
+                    if not tool_config:
+                        tool_config = profile_data["settings"]["go"]
                 elif lang == "rust":
                     profile_data["settings"]["rust"] = configure_rust()
+                    if not tool_config:
+                        tool_config = profile_data["settings"]["rust"]
 
     # Step 4: Git & Commit Settings
     print_step(4, total_steps, "Git & Commit Settings")
@@ -242,7 +256,7 @@ def _run_custom_wizard(config: Config, profile_manager: ProfileManager) -> None:
         "OpenCode can be extended with custom commands and agents.\n"
         "  Commands are slash commands like /test, /lint, /format."
     )
-    profile_data["settings"]["opencode"] = configure_opencode_extensions(primary_lang)
+    profile_data["settings"]["opencode"] = configure_opencode_extensions(primary_lang, tool_config)
 
     # Step 6: Testing Configuration
     print_step(6, total_steps, "Testing Configuration")
