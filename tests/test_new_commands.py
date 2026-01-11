@@ -5,9 +5,7 @@ from __future__ import annotations
 import tempfile
 import uuid
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-import pytest
 from typer.testing import CliRunner
 
 from opencode_bootstrap.cli import app
@@ -149,7 +147,6 @@ class TestExportImportRoundtrip:
 
     def test_roundtrip(self, mock_home: Path) -> None:
         """Test that export -> import preserves profile data."""
-        import yaml
 
         # Use unique name to avoid collision
         unique_name = f"roundtrip-{uuid.uuid4().hex[:8]}"

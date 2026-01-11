@@ -119,4 +119,8 @@ class ProfileManager:
         if agent_dir.exists():
             shutil.copytree(agent_dir, backup_dir / "agent", dirs_exist_ok=True)
 
+        skill_dir = self.config.get_opencode_skill_dir()
+        if skill_dir.exists():
+            shutil.copytree(skill_dir, backup_dir / "skill", dirs_exist_ok=True)
+
         return backup_dir

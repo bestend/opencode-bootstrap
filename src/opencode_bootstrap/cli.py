@@ -690,3 +690,330 @@ def init_project(
     console.print("\nOpenCode will now use project-local configuration when in this directory.")
     console.print("\nAdd to .gitignore if you don't want to share:")
     console.print("  [dim]echo '.opencode/' >> .gitignore[/dim]")
+
+
+# =============================================================================
+# Marketplace Commands
+# =============================================================================
+
+
+@app.command("install")
+def install_profile(
+    source: str,
+    name: str = typer.Option(None, "--name", "-n", help="Name for the installed profile"),
+    force: bool = typer.Option(False, "--force", "-f", help="Overwrite existing profile"),
+) -> None:
+    """Install profile(s) from GitHub, Gist, or URL.
+
+    Examples:
+        opencode-bootstrap install github:user/repo
+        opencode-bootstrap install github:user/repo/profiles/python.yaml
+        opencode-bootstrap install gist:abc123def456
+        opencode-bootstrap install https://example.com/profile.yaml
+        opencode-bootstrap install @official/python-ml
+    """
+    from opencode_bootstrap.registry import RegistryClient
+
+    config = get_config()
+    client = RegistryClient(config)
+
+    console.print(f"\n[yellow]Installing from: {source}[/yellow]\n")
+
+    try:
+        installed = client.install(source, name=name, force=force)
+
+        if not installed:
+            console.print("[red]No profiles found at source[/red]")
+            raise typer.Exit(1)
+
+        console.print("[green]✓ Installed profiles:[/green]")
+        for profile in installed:
+            console.print(f"  • {profile.name} (from {profile.source_type.value})")
+
+        console.print("\nActivate a profile with:")
+        for profile in installed:
+            console.print(f"  [cyan]opencode-bootstrap use {profile.name}[/cyan]")
+
+    except ValueError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise typer.Exit(1)
+
+
+@app.command("uninstall")
+def uninstall_profile(
+    profile_name: str,
+    force: bool = typer.Option(False, "--force", "-f", help="Skip confirmation"),
+) -> None:
+    """Uninstall a remotely-installed profile."""
+    from opencode_bootstrap.registry import RegistryClient
+
+    config = get_config()
+    client = RegistryClient(config)
+
+    if not force:
+        import questionary
+
+        confirmed = questionary.confirm(f"Uninstall profile '{profile_name}'?").ask()
+        if not confirmed:
+            console.print("[yellow]Cancelled.[/yellow]")
+            return
+
+    if client.uninstall(profile_name):
+        console.print(f"[green]✓ Uninstalled '{profile_name}'[/green]")
+    else:
+        console.print(f"[red]Profile '{profile_name}' not found in installed profiles[/red]")
+        raise typer.Exit(1)
+
+
+@app.command("search")
+def search_profiles(
+    query: str,
+    tag: list[str] = typer.Option([], "--tag", "-t", help="Filter by tag"),
+) -> None:
+    """Search for profiles in the online registry.
+
+    Examples:
+        opencode-bootstrap search python
+        opencode-bootstrap search ml --tag machine-learning
+    """
+    from opencode_bootstrap.registry import RegistryClient
+
+    config = get_config()
+    client = RegistryClient(config)
+
+    console.print(f"\n[yellow]Searching for: {query}[/yellow]\n")
+
+    results = client.search(query, tags=list(tag) if tag else None)
+
+    if not results:
+        console.print("[yellow]No profiles found matching your query.[/yellow]")
+        console.print("\nTry searching on GitHub directly:")
+        console.print("  [cyan]opencode-bootstrap install github:user/repo[/cyan]")
+        return
+
+    console.print(f"[bold]Found {len(results)} profile(s):[/bold]\n")
+
+    for entry in results:
+        tags_str = ", ".join(entry.tags) if entry.tags else ""
+        console.print(f"  [cyan]@{entry.name}[/cyan]")
+        console.print(f"    {entry.description}")
+        if tags_str:
+            console.print(f"    [dim]Tags: {tags_str}[/dim]")
+        if entry.author:
+            console.print(f"    [dim]Author: {entry.author}[/dim]")
+        console.print()
+
+    console.print("Install a profile with:")
+    console.print("  [cyan]opencode-bootstrap install @<name>[/cyan]")
+
+
+@app.command("publish")
+def publish_profile(
+    profile_name: str,
+    description: str = typer.Option("", "--description", "-d", help="Gist description"),
+    private: bool = typer.Option(False, "--private", "-p", help="Create private gist"),
+) -> None:
+    """Publish a profile to GitHub Gist.
+
+    Requires GITHUB_TOKEN environment variable to be set.
+
+    Examples:
+        opencode-bootstrap publish my-profile
+        opencode-bootstrap publish my-profile --description "My Python setup"
+        opencode-bootstrap publish my-profile --private
+    """
+    import os
+
+    from opencode_bootstrap.registry import RegistryClient
+
+    if not os.environ.get("GITHUB_TOKEN"):
+        console.print("[red]Error: GITHUB_TOKEN environment variable required[/red]")
+        console.print("\nCreate a token at: https://github.com/settings/tokens")
+        console.print("Then set it: export GITHUB_TOKEN=your_token")
+        raise typer.Exit(1)
+
+    config = get_config()
+    client = RegistryClient(config)
+
+    console.print(f"\n[yellow]Publishing profile: {profile_name}[/yellow]\n")
+
+    result = client.publish(profile_name, description=description, public=not private)
+
+    if result.success:
+        console.print("[green]✓ Profile published successfully![/green]")
+        console.print(f"\nGist URL: [cyan]{result.url}[/cyan]")
+        console.print(f"Gist ID: {result.gist_id}")
+        console.print("\nOthers can install it with:")
+        console.print(f"  [cyan]opencode-bootstrap install gist:{result.gist_id}[/cyan]")
+    else:
+        console.print(f"[red]Error: {result.error}[/red]")
+        raise typer.Exit(1)
+
+
+@app.command("installed")
+def list_installed() -> None:
+    """List all remotely-installed profiles."""
+    from opencode_bootstrap.registry import RegistryClient
+
+    config = get_config()
+    client = RegistryClient(config)
+
+    installed = client.list_installed()
+
+    if not installed:
+        console.print("[yellow]No remotely-installed profiles found.[/yellow]")
+        console.print("\nInstall profiles with:")
+        console.print("  [cyan]opencode-bootstrap install github:user/repo[/cyan]")
+        return
+
+    console.print(f"\n[bold]Installed profiles ({len(installed)}):[/bold]\n")
+
+    for profile in installed:
+        console.print(f"  [cyan]{profile.name}[/cyan]")
+        console.print(f"    Source: {profile.source}")
+        console.print(f"    Version: {profile.version}")
+        console.print(f"    Installed: {profile.installed_at.strftime('%Y-%m-%d %H:%M')}")
+        console.print()
+
+
+@app.command("upgrade")
+def upgrade_profile(
+    profile_name: str = typer.Argument(None, help="Profile to upgrade (or 'all')"),
+    check_only: bool = typer.Option(False, "--check", "-c", help="Only check for updates"),
+) -> None:
+    """Check for and apply updates to installed profiles.
+
+    Examples:
+        opencode-bootstrap upgrade --check        # Check all for updates
+        opencode-bootstrap upgrade my-profile     # Upgrade specific profile
+        opencode-bootstrap upgrade all            # Upgrade all profiles
+    """
+    from opencode_bootstrap.registry import RegistryClient
+
+    config = get_config()
+    client = RegistryClient(config)
+
+    if check_only or profile_name is None:
+        console.print("\n[yellow]Checking for updates...[/yellow]\n")
+        updates = client.check_updates(profile_name if profile_name != "all" else None)
+
+        if not updates:
+            console.print("[green]✓ All profiles are up to date![/green]")
+            return
+
+        console.print(f"[bold]Updates available ({len(updates)}):[/bold]\n")
+        for profile, new_sha in updates:
+            console.print(f"  [cyan]{profile.name}[/cyan]")
+            console.print(f"    Current: {profile.sha[:8] if profile.sha else 'unknown'}")
+            console.print(f"    Latest: {new_sha[:8]}")
+            console.print()
+
+        console.print("Upgrade with:")
+        console.print("  [cyan]opencode-bootstrap upgrade <profile-name>[/cyan]")
+        console.print("  [cyan]opencode-bootstrap upgrade all[/cyan]")
+        return
+
+    # Perform upgrade
+    if profile_name == "all":
+        updates = client.check_updates()
+        if not updates:
+            console.print("[green]✓ All profiles are up to date![/green]")
+            return
+
+        console.print(f"\n[yellow]Upgrading {len(updates)} profile(s)...[/yellow]\n")
+        for profile, _ in updates:
+            result = client.upgrade(profile.name)
+            if result:
+                console.print(f"  ✓ Upgraded {profile.name}")
+            else:
+                console.print(f"  ✗ Failed to upgrade {profile.name}")
+    else:
+        console.print(f"\n[yellow]Upgrading: {profile_name}[/yellow]\n")
+        result = client.upgrade(profile_name)
+        if result:
+            console.print(f"[green]✓ Upgraded '{profile_name}' to version {result.version}[/green]")
+        else:
+            console.print(f"[red]Profile '{profile_name}' not found or upgrade failed[/red]")
+            raise typer.Exit(1)
+
+
+@app.command("sync")
+def sync_profiles(
+    output: str = typer.Option(None, "--output", "-o", help="Output file path"),
+) -> None:
+    """Sync installed profiles to AGENTS.md.
+
+    Updates AGENTS.md to include all installed profile skills/agents.
+
+    Examples:
+        opencode-bootstrap sync
+        opencode-bootstrap sync --output ./custom-AGENTS.md
+    """
+    from pathlib import Path
+
+    from opencode_bootstrap.generators import generate_agents_md
+    from opencode_bootstrap.profiles import ProfileManager
+    from opencode_bootstrap.registry import RegistryClient
+
+    config = get_config()
+    client = RegistryClient(config)
+    profile_manager = ProfileManager(config)
+
+    installed = client.list_installed()
+
+    if not installed:
+        console.print("[yellow]No installed profiles to sync.[/yellow]")
+        return
+
+    # Get current profile or use first installed
+    current = config.current_profile
+    if not current and installed:
+        current = installed[0].name
+
+    if not current:
+        console.print("[red]No active profile. Run 'opencode-bootstrap use <profile>' first.[/red]")
+        raise typer.Exit(1)
+
+    profile_data = profile_manager.load_profile(current)
+    if not profile_data:
+        console.print(f"[red]Could not load profile: {current}[/red]")
+        raise typer.Exit(1)
+
+    # Merge agents from all installed profiles
+    all_agents = profile_data.get("settings", {}).get("opencode", {}).get("agents", [])
+    all_commands = profile_data.get("settings", {}).get("opencode", {}).get("commands", [])
+
+    for inst in installed:
+        if inst.name == current:
+            continue  # Skip current profile
+        other_data = profile_manager.load_profile(inst.name)
+        if other_data:
+            other_agents = other_data.get("settings", {}).get("opencode", {}).get("agents", [])
+            other_commands = other_data.get("settings", {}).get("opencode", {}).get("commands", [])
+            # Add unique agents
+            existing_names = {a["name"] for a in all_agents}
+            for agent in other_agents:
+                if agent["name"] not in existing_names:
+                    all_agents.append(agent)
+            # Add unique commands
+            existing_cmd_names = {c["name"] for c in all_commands}
+            for cmd in other_commands:
+                if cmd["name"] not in existing_cmd_names:
+                    all_commands.append(cmd)
+
+    # Update profile data with merged agents/commands
+    if "settings" not in profile_data:
+        profile_data["settings"] = {}
+    if "opencode" not in profile_data["settings"]:
+        profile_data["settings"]["opencode"] = {}
+    profile_data["settings"]["opencode"]["agents"] = all_agents
+    profile_data["settings"]["opencode"]["commands"] = all_commands
+
+    # Generate output
+    output_path = Path(output) if output else config.get_opencode_agents_path()
+    generate_agents_md(profile_data, output_path)
+
+    console.print(f"\n[green]✓ Synced AGENTS.md with {len(installed)} installed profile(s)[/green]")
+    console.print(f"  📄 {output_path}")
+    console.print(f"  Agents: {len(all_agents)}")
+    console.print(f"  Commands: {len(all_commands)}")

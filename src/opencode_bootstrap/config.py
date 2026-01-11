@@ -71,6 +71,9 @@ class Config:
     def get_opencode_agent_dir(self) -> Path:
         return self.OPENCODE_DIR / "agent"
 
+    def get_opencode_skill_dir(self) -> Path:
+        return self.OPENCODE_DIR / "skill"
+
 
 def get_config() -> Config:
     return Config()
