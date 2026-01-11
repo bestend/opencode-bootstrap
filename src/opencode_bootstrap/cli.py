@@ -189,3 +189,115 @@ def main(ctx: typer.Context) -> None:
 
 if __name__ == "__main__":
     app()
+
+
+@app.command("backup")
+def backup_config() -> None:
+    """Create a manual backup of current OpenCode configuration."""
+    config = get_config()
+    profile_manager = ProfileManager(config)
+
+    backup_dir = profile_manager.create_backup()
+    console.print(f"\n[green]✓ Backup created:[/green] {backup_dir}")
+    console.print("\nBacked up files:")
+
+    import os
+
+    for root, dirs, files in os.walk(backup_dir):
+        for file in files:
+            rel_path = os.path.relpath(os.path.join(root, file), backup_dir)
+            console.print(f"  📄 {rel_path}")
+
+
+@app.command("restore")
+def restore_config(
+    backup_name: str,
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+) -> None:
+    """Restore OpenCode configuration from a backup."""
+    config = get_config()
+    backups_dir = config.BACKUPS_DIR
+    backup_dir = backups_dir / backup_name
+
+    if not backup_dir.exists():
+        console.print(f"[red]Error: Backup '{backup_name}' not found[/red]")
+        console.print(f"\nAvailable backups in {backups_dir}:")
+        for backup in sorted(backups_dir.iterdir(), reverse=True):
+            if backup.is_dir() and not backup.name.startswith("."):
+                console.print(f"  {backup.name}")
+        raise typer.Exit(1)
+
+    if not yes:
+        import questionary
+
+        confirmed = questionary.confirm(
+            f"Restore from backup '{backup_name}'? This will overwrite current configuration."
+        ).ask()
+
+        if not confirmed:
+            console.print("[yellow]Cancelled.[/yellow]")
+            return
+
+    import shutil
+
+    console.print(f"\n[bold]Restoring from backup: {backup_name}[/bold]\n")
+
+    agents_md = backup_dir / "AGENTS.md"
+    if agents_md.exists():
+        shutil.copy2(agents_md, config.get_opencode_agents_path())
+        console.print("  ✓ Restored AGENTS.md")
+
+    config_json = backup_dir / "opencode.json"
+    if config_json.exists():
+        shutil.copy2(config_json, config.get_opencode_config_path())
+        console.print("  ✓ Restored opencode.json")
+
+    command_backup = backup_dir / "command"
+    if command_backup.exists():
+        command_dir = config.get_opencode_command_dir()
+        if command_dir.exists():
+            shutil.rmtree(command_dir)
+        shutil.copytree(command_backup, command_dir)
+        console.print("  ✓ Restored commands")
+
+    agent_backup = backup_dir / "agent"
+    if agent_backup.exists():
+        agent_dir = config.get_opencode_agent_dir()
+        if agent_dir.exists():
+            shutil.rmtree(agent_dir)
+        shutil.copytree(agent_backup, agent_dir)
+        console.print("  ✓ Restored agents")
+
+    console.print(f"\n[green]✓ Configuration restored from backup: {backup_name}[/green]")
+
+
+@app.command("backups")
+def list_backups() -> None:
+    """List all available backups."""
+    config = get_config()
+    backups_dir = config.BACKUPS_DIR
+
+    if not backups_dir.exists() or not any(backups_dir.iterdir()):
+        console.print("[yellow]No backups found.[/yellow]")
+        return
+
+    console.print(f"\n[bold]Available backups:[/bold] ({backups_dir})\n")
+
+    from datetime import datetime
+
+    backups = []
+    for backup in backups_dir.iterdir():
+        if backup.is_dir() and not backup.name.startswith("."):
+            try:
+                timestamp = datetime.strptime(backup.name, "%Y%m%d_%H%M%S")
+                formatted = timestamp.strftime("%Y-%m-%d %H:%M:%S")
+                backups.append((backup.name, formatted))
+            except ValueError:
+                backups.append((backup.name, "Unknown date"))
+
+    backups.sort(reverse=True)
+
+    for backup_name, formatted_date in backups:
+        console.print(f"  {backup_name}  ({formatted_date})")
+
+    console.print(f"\nRestore a backup with: [cyan]opencode-bootstrap restore <backup-name>[/cyan]")
