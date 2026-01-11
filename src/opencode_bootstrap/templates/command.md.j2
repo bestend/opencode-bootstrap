@@ -6,7 +6,7 @@ agent: {{ agent }}
 {%- if model %}
 model: {{ model }}
 {%- endif %}
-{%- if subtask is defined %}
+{%- if subtask %}
 subtask: {{ subtask | lower }}
 {%- endif %}
 ---
